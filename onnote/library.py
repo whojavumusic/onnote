@@ -16,18 +16,35 @@ _lock = threading.RLock()
 
 
 def _read(path: Path, default):
-    try:
-        return json.loads(path.read_text())
-    except (FileNotFoundError, json.JSONDecodeError):
-        return default
+    for attempt in range(20):
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except (FileNotFoundError, json.JSONDecodeError):
+            return default
+        except PermissionError:  # Windows: the file is being replaced at this moment
+            time.sleep(0.02 * (attempt + 1))
+    return default
+
+
+def replace_file(tmp: Path, path: Path) -> None:
+    """Move a finished temporary file into place. On Windows this fails for as long as
+    another request has the old file open, which is never more than a moment."""
+    for attempt in range(40):
+        try:
+            tmp.replace(path)
+            return
+        except PermissionError:
+            if attempt == 39:
+                raise
+            time.sleep(0.025 * (attempt + 1))
 
 
 def _write(path: Path, data, private: bool = False) -> None:
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+    tmp = path.with_suffix(path.suffix + f".{threading.get_ident()}.tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     if private:
         os.chmod(tmp, 0o600)
-    tmp.replace(path)
+    replace_file(tmp, path)
 
 
 # ---------------------------------------------------------------- songs

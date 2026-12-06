@@ -179,7 +179,7 @@ def _view(song_id: str, data: dict, **extra) -> dict:
 
 
 def _store(song_id: str, data: dict) -> None:
-    _path(song_id).write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+    _path(song_id).write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     library.update_song(song_id, lyrics=data["status"])
 
 
@@ -189,7 +189,7 @@ def get(song_id: str, lookup: bool = True) -> dict:
     path = _path(song_id)
     if path.exists():
         try:
-            return _view(song_id, json.loads(path.read_text()))
+            return _view(song_id, json.loads(path.read_text(encoding="utf-8")))
         except ValueError:
             path.unlink(missing_ok=True)
     if not lookup:
@@ -221,7 +221,7 @@ def forget_lookup(song_id: str) -> None:
     """After a song is renamed: drop looked-up lyrics so the next request searches under the new name."""
     path = _path(song_id)
     try:
-        if path.exists() and json.loads(path.read_text()).get("source") == "lrclib":
+        if path.exists() and json.loads(path.read_text(encoding="utf-8")).get("source") == "lrclib":
             path.unlink()
             library.update_song(song_id, lyrics=None, lyrics_offset_ms=0)
     except (ValueError, KeyError):

@@ -126,7 +126,7 @@ def analyze(song_id: str, device: str | None = None) -> dict:
     tuning = mel["tuning_cents"] / 100.0
     key = keydetect.detect_key(instrumental, config.STEM_SR, hist, tuning)
 
-    (d / "melody.json").write_text(json.dumps(mel, separators=(",", ":")))
+    (d / "melody.json").write_text(json.dumps(mel, separators=(",", ":")), encoding="utf-8")
     melody.write_midi(notes, d / "melody.mid", title=meta["title"])
 
     analysis = {
@@ -164,5 +164,5 @@ def render_shift(song_id: str, semitones: int) -> dict[str, Path]:
         )
         tmp = out[name].with_suffix(".tmp.flac")
         audio_io.write_flac(tmp, np.ascontiguousarray(shifted.T), sr)
-        tmp.replace(out[name])
+        library.replace_file(tmp, out[name])
     return out

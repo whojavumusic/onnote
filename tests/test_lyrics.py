@@ -68,6 +68,14 @@ def test_lyrics_api(client, song, monkeypatch):
     assert client.patch(f"/api/songs/{sid}", json={"lyrics_offset_ms": -250}).json()["lyrics_offset_ms"] == -250
     assert client.get(f"/api/songs/{sid}/lyrics").json()["offset_ms"] == -250
 
+    # text in any script survives the round trip (Windows would default to cp1252 without utf-8)
+    hindi = client.put(f"/api/songs/{sid}/lyrics", json={"text": "तुम ही हो\nDéjà vu"}).json()
+    assert [l["text"] for l in hindi["lines"]] == ["तुम ही हो", "Déjà vu"]
+    assert [l["text"] for l in client.get(f"/api/songs/{sid}/lyrics").json()["lines"]] == ["तुम ही हो", "Déjà vu"]
+    client.patch(f"/api/songs/{sid}", json={"artist": "Arijit Singh · अरिजीत"})
+    assert client.get(f"/api/songs/{sid}").json()["artist"] == "Arijit Singh · अरिजीत"
+    client.patch(f"/api/songs/{sid}", json={"artist": "Tester"})
+
     pasted = client.put(f"/api/songs/{sid}/lyrics", json={"text": "my own\nwords"}).json()
     assert pasted["status"] == "plain" and pasted["source"] == "you" and pasted["offset_ms"] == 0
     # renaming the song keeps pasted lyrics, but looked-up ones are searched again under the new name

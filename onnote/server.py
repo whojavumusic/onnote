@@ -75,7 +75,7 @@ async def audio_error(_: Request, exc: audio_io.AudioError):
 
 @app.get("/", response_class=HTMLResponse)
 def index():
-    return (STATIC / "index.html").read_text()
+    return (STATIC / "index.html").read_text(encoding="utf-8")
 
 
 # ------------------------------------------------------------------ songs
