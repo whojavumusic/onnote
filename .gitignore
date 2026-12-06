@@ -1,0 +1,11 @@
+.venv/
+.tools/
+dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+# design notes kept locally
+PRODUCT.md
+DESIGN.md
+.impeccable/

@@ -1,0 +1,75 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  # Runs the real first-start setup the way a user would (the launcher with no
+  # Python environment), then the test suite in the environment it built.
+  setup-and-test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "Mac (Apple silicon)", os: macos-latest }
+          - { name: "Windows", os: windows-latest }
+          - { name: "Windows, no Python installed", os: windows-latest, force_uv: "1" }
+          - { name: "Linux", os: ubuntu-latest }
+    env:
+      ONNOTE_YES: "1"
+      ONNOTE_SETUP_ONLY: "1"
+      ONNOTE_FORCE_UV: ${{ matrix.force_uv }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: First start (Mac, Linux)
+        if: runner.os != 'Windows'
+        run: ./run.sh
+
+      - name: First start (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: OnNote.bat
+
+      - name: Python tests (Mac, Linux)
+        if: runner.os != 'Windows'
+        run: |
+          .venv/bin/python -m pip install --quiet pytest || $(ls .tools/uv .tools/bin/uv 2>/dev/null | head -1) pip install --quiet --python .venv/bin/python pytest
+          .venv/bin/python -W ignore -m pytest tests -q -p no:cacheprovider
+
+      - name: Python tests (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $py = '.venv\Scripts\python.exe'
+          & $py -m pip install --quiet pytest
+          if ($LASTEXITCODE -ne 0) { & .tools\uv.exe pip install --quiet --python $py pytest }
+          & $py -W ignore -m pytest tests -q -p no:cacheprovider
+          exit $LASTEXITCODE
+
+      - name: Server starts and answers
+        shell: bash
+        env:
+          ONNOTE_SETUP_ONLY: ""
+        run: |
+          if [ -x .venv/bin/python ]; then PY=.venv/bin/python; else PY=.venv/Scripts/python.exe; fi
+          $PY -m onnote --no-browser &
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:8766/api/state > state.json; then cat state.json; echo; exit 0; fi
+            sleep 1
+          done
+          echo "The server did not answer"; exit 1
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/js/frontend.test.mjs

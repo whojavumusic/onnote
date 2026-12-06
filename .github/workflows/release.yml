@@ -1,0 +1,27 @@
+name: release
+
+# Push a tag such as v0.1.0 to publish a release with the download attached.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the download
+        run: |
+          sudo apt-get install -y zip rsync >/dev/null
+          ./package.sh
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          ZIP="dist/OnNote-$VERSION.zip"
+          test -f "$ZIP" || { echo "onnote/__init__.py says a different version than the tag $GITHUB_REF_NAME"; ls dist; exit 1; }
+          gh release create "$GITHUB_REF_NAME" "$ZIP" --title "OnNote $VERSION" --notes-file .github/release-notes.md
